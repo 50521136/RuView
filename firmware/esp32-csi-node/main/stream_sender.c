@@ -51,28 +51,35 @@ static int sender_init_internal(const char *host, uint16_t port)
         return -1;
     }
 
-    /* Resolve both IPv4 literals and DNS host names after WiFi is ready. */
-    struct addrinfo hints = {0};
-    struct addrinfo *result = NULL;
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_DGRAM;
-    hints.ai_protocol = IPPROTO_UDP;
-    int dns_err = getaddrinfo(host, NULL, &hints, &result);
-    if (dns_err != 0 || result == NULL || result->ai_addr == NULL
-        || result->ai_addrlen > sizeof(s_dest_addr)) {
-        ESP_LOGE(TAG, "Could not resolve target host '%s' (err=%d)", host, dns_err);
-        if (result != NULL) {
-            freeaddrinfo(result);
-        }
-        close(s_sock);
-        s_sock = -1;
-        return -1;
-    }
-
     memset(&s_dest_addr, 0, sizeof(s_dest_addr));
-    memcpy(&s_dest_addr, result->ai_addr, result->ai_addrlen);
+    s_dest_addr.sin_family = AF_INET;
+
+    /* ESP-IDF/lwIP may return an empty result for a numeric host. Parse IPv4
+     * literals locally and reserve getaddrinfo() for actual DNS names. */
+    struct in_addr literal_addr = {0};
+    if (inet_aton(host, &literal_addr) != 0) {
+        s_dest_addr.sin_addr = literal_addr;
+    } else {
+        struct addrinfo hints = {0};
+        struct addrinfo *result = NULL;
+        hints.ai_family = AF_INET;
+        hints.ai_socktype = SOCK_DGRAM;
+        hints.ai_protocol = IPPROTO_UDP;
+        int dns_err = getaddrinfo(host, NULL, &hints, &result);
+        if (dns_err != 0 || result == NULL || result->ai_addr == NULL
+            || result->ai_addrlen > sizeof(s_dest_addr)) {
+            ESP_LOGE(TAG, "Could not resolve target host '%s' (err=%d)", host, dns_err);
+            if (result != NULL) {
+                freeaddrinfo(result);
+            }
+            close(s_sock);
+            s_sock = -1;
+            return -1;
+        }
+        memcpy(&s_dest_addr, result->ai_addr, result->ai_addrlen);
+        freeaddrinfo(result);
+    }
     s_dest_addr.sin_port = htons(port);
-    freeaddrinfo(result);
 
     char resolved_ip[INET_ADDRSTRLEN] = {0};
     if (inet_ntop(AF_INET, &s_dest_addr.sin_addr, resolved_ip, sizeof(resolved_ip)) == NULL) {

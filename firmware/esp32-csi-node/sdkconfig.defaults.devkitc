@@ -20,3 +20,6 @@
 # without an external UART adapter.
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 # CONFIG_ESP_CONSOLE_UART_DEFAULT is not set
+
+# Keep the onboard WS2812B off; it is not needed for CSI operation.
+# CONFIG_LED_GAMMA_VIZ is not set

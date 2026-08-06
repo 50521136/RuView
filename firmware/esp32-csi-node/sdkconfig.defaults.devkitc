@@ -14,3 +14,9 @@
 #     "rm -rf build sdkconfig && idf.py -DSDKCONFIG_DEFAULTS='sdkconfig.defaults;sdkconfig.defaults.devkitc' set-target esp32s3 && idf.py -DSDKCONFIG_DEFAULTS='sdkconfig.defaults;sdkconfig.defaults.devkitc' build"
 
 # CONFIG_DISPLAY_ENABLE is not set
+
+# The DevKitC-1 exposes its console through the USB-Serial/JTAG interface on
+# COM9. Make it the primary console so boot and CSI diagnostics are visible
+# without an external UART adapter.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# CONFIG_ESP_CONSOLE_UART_DEFAULT is not set

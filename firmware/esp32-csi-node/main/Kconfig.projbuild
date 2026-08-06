@@ -8,10 +8,10 @@ menu "CSI Node Configuration"
             Unique identifier for this ESP32 CSI node.
 
     config CSI_TARGET_IP
-        string "Aggregator IP address"
+        string "Aggregator IP address or DNS host name"
         default "192.168.1.100"
         help
-            IP address of the UDP aggregator host.
+            IPv4 address or DNS host name of the UDP aggregator host.
 
     config CSI_TARGET_PORT
         int "Aggregator UDP port"

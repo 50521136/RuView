@@ -56,6 +56,14 @@ jobs:
             size_limit_kb: 1152
             artifact_app: esp32-csi-node.bin
             artifact_pt: partition-table.bin
+          - variant: 8mb-devkitc
+            target: esp32s3
+            sdkconfig: sdkconfig.defaults.devkitc
+            partition_table_name: partitions_display.csv
+            size_warn_kb: 1100
+            size_limit_kb: 1152
+            artifact_app: esp32-csi-node-devkitc.bin
+            artifact_pt: partition-table-devkitc.bin
           - variant: 4mb
             target: esp32s3
             sdkconfig: sdkconfig.defaults.4mb
@@ -84,13 +92,21 @@ jobs:
         run: |
           . $IDF_PATH/export.sh
           # 4mb variant supplies its own sdkconfig.defaults overlay.
+          # The display-less 8mb variant combines the base defaults with the
+          # DevKitC overlay so N16R8 boards use the MGMT+DATA CSI path.
           # c6-4mb variant relies on the auto-applied sdkconfig.defaults.esp32c6
           # overlay (ESP-IDF auto-loads sdkconfig.defaults.$TARGET when present).
           if [ "${{ matrix.variant }}" = "4mb" ]; then
             cp "${{ matrix.sdkconfig }}" sdkconfig.defaults
+            idf.py set-target ${{ matrix.target }}
+            idf.py build
+          elif [ "${{ matrix.variant }}" = "8mb-devkitc" ]; then
+            idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.devkitc" set-target ${{ matrix.target }}
+            idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.devkitc" build
+          else
+            idf.py set-target ${{ matrix.target }}
+            idf.py build
           fi
-          idf.py set-target ${{ matrix.target }}
-          idf.py build
 
       - name: Build and run host-side ADR-110 unit tests
         if: matrix.variant == 'c6-4mb'
@@ -162,7 +178,7 @@ jobs:
           mkdir -p release-staging
           cp build/esp32-csi-node.bin                      release-staging/${{ matrix.artifact_app }}
           cp build/partition_table/partition-table.bin     release-staging/${{ matrix.artifact_pt }}
-          if [ "${{ matrix.variant }}" = "8mb" ]; then
+          if [ "${{ matrix.variant }}" = "8mb" ] || [ "${{ matrix.variant }}" = "8mb-devkitc" ]; then
             cp build/bootloader/bootloader.bin             release-staging/bootloader.bin
             cp build/ota_data_initial.bin                  release-staging/ota_data_initial.bin
           fi

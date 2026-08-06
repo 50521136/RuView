@@ -103,7 +103,7 @@ void nvs_config_load(nvs_config_t *cfg)
     }
 
     size_t len;
-    char buf[NVS_CFG_PASS_MAX];
+    char buf[NVS_CFG_TARGET_MAX];
 
     /* WiFi SSID */
     len = sizeof(buf);

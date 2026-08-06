@@ -10,6 +10,7 @@
 #include <string.h>
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "lwip/inet.h"
 #include "lwip/sockets.h"
 #include "lwip/netdb.h"
 #include "sdkconfig.h"
@@ -37,26 +38,47 @@ static uint32_t s_enomem_suppressed = 0;
  * succeeds. */
 static uint32_t s_enomem_streak = 0;
 
-static int sender_init_internal(const char *ip, uint16_t port)
+static int sender_init_internal(const char *host, uint16_t port)
 {
+    if (host == NULL || host[0] == '\0' || port == 0) {
+        ESP_LOGE(TAG, "Invalid target host or port");
+        return -1;
+    }
+
     s_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s_sock < 0) {
         ESP_LOGE(TAG, "Failed to create socket: errno %d", errno);
         return -1;
     }
 
-    memset(&s_dest_addr, 0, sizeof(s_dest_addr));
-    s_dest_addr.sin_family = AF_INET;
-    s_dest_addr.sin_port = htons(port);
-
-    if (inet_pton(AF_INET, ip, &s_dest_addr.sin_addr) <= 0) {
-        ESP_LOGE(TAG, "Invalid target IP: %s", ip);
+    /* Resolve both IPv4 literals and DNS host names after WiFi is ready. */
+    struct addrinfo hints = {0};
+    struct addrinfo *result = NULL;
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    hints.ai_protocol = IPPROTO_UDP;
+    int dns_err = getaddrinfo(host, NULL, &hints, &result);
+    if (dns_err != 0 || result == NULL || result->ai_addr == NULL
+        || result->ai_addrlen > sizeof(s_dest_addr)) {
+        ESP_LOGE(TAG, "Could not resolve target host '%s' (err=%d)", host, dns_err);
+        if (result != NULL) {
+            freeaddrinfo(result);
+        }
         close(s_sock);
         s_sock = -1;
         return -1;
     }
 
-    ESP_LOGI(TAG, "UDP sender initialized: %s:%d", ip, port);
+    memset(&s_dest_addr, 0, sizeof(s_dest_addr));
+    memcpy(&s_dest_addr, result->ai_addr, result->ai_addrlen);
+    s_dest_addr.sin_port = htons(port);
+    freeaddrinfo(result);
+
+    char resolved_ip[INET_ADDRSTRLEN] = {0};
+    if (inet_ntop(AF_INET, &s_dest_addr.sin_addr, resolved_ip, sizeof(resolved_ip)) == NULL) {
+        strlcpy(resolved_ip, "unknown", sizeof(resolved_ip));
+    }
+    ESP_LOGI(TAG, "UDP sender initialized: %s (%s):%d", host, resolved_ip, port);
     return 0;
 }
 
@@ -65,9 +87,9 @@ int stream_sender_init(void)
     return sender_init_internal(CONFIG_CSI_TARGET_IP, CONFIG_CSI_TARGET_PORT);
 }
 
-int stream_sender_init_with(const char *ip, uint16_t port)
+int stream_sender_init_with(const char *host, uint16_t port)
 {
-    return sender_init_internal(ip, port);
+    return sender_init_internal(host, port);
 }
 
 int stream_sender_send(const uint8_t *data, size_t len)

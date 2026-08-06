@@ -345,6 +345,53 @@ python firmware/esp32-csi-node/provision.py --port COM7 \
   --target-ip 192.168.1.20
 ```
 
+### Device Info and Configuration Tool
+
+Install the host-side dependencies:
+
+```bash
+python -m pip install esptool esp-idf-nvs-partition-gen
+```
+
+Read hardware, firmware, and device-authoritative NVS configuration. Passwords
+and bearer tokens are masked unless `--show-secrets` is explicitly passed:
+
+```bash
+python firmware/esp32-csi-node/node_tool.py info --port COM9
+```
+
+Write a merged configuration. Existing device values are preserved, and the
+write requires `--yes` or an interactive `WRITE` confirmation:
+
+```bash
+python firmware/esp32-csi-node/node_tool.py write --port COM9 \
+  --ssid "MyWiFi" --password "MyPassword" \
+  --target-ip collector.example.com --target-port 5005 --node-id 1 --yes
+```
+
+The same fields can be supplied from a JSON object using `--config`:
+
+```json
+{
+  "ssid": "MyWiFi",
+  "password": "MyPassword",
+  "target_ip": "collector.example.com",
+  "target_port": 5005,
+  "node_id": 1,
+  "tdm_slot": 0,
+  "tdm_total": 1
+}
+```
+
+For a visual Windows interface, double-click `node_tool_gui.bat` or run:
+
+```bash
+python firmware/esp32-csi-node/node_tool_gui.py
+```
+
+The GUI uses the same device-authoritative merge and readback verification as
+the CLI tool. It does not display stored passwords or bearer tokens.
+
 ### NVS Key Reference
 
 #### Network Settings
@@ -353,9 +400,14 @@ python firmware/esp32-csi-node/provision.py --port COM7 \
 |-----|------|---------|-------------|
 | `ssid` | string | `wifi-densepose` | WiFi SSID |
 | `password` | string | *(empty)* | WiFi password |
-| `target_ip` | string | `192.168.1.100` | Aggregator server IP address |
+| `target_ip` | string | `192.168.1.100` | Aggregator IPv4 address or DNS host name |
 | `target_port` | u16 | `5005` | Aggregator UDP port |
 | `node_id` | u8 | `1` | Unique node identifier (0-255) |
+
+`target_ip` may contain an IPv4 address or a DNS host name such as
+`collector.example.com`. The firmware resolves the host after WiFi connects and
+uses the resulting IPv4 address for UDP packets. If the DNS record changes,
+restart the node to resolve it again.
 
 #### Channel Hopping and TDM (ADR-029)
 
@@ -394,7 +446,7 @@ Three configuration menus are available via `idf.py menuconfig`:
 
 ### "CSI Node Configuration"
 
-Basic WiFi and network settings: SSID, password, channel, node ID, aggregator IP/port.
+Basic WiFi and network settings: SSID, password, channel, node ID, aggregator IP/domain and port.
 
 ### "Edge Intelligence (ADR-039)"
 
@@ -807,6 +859,7 @@ No physical ESP32 hardware is needed in CI.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | No serial output | Wrong baud rate | Use `115200` in your serial monitor |
+| Domain target fails | DNS unavailable or hostname has no IPv4 record | Confirm the node has WiFi/DNS access and the hostname resolves to an IPv4 address |
 | WiFi won't connect | Wrong SSID/password | Re-run `provision.py` with correct credentials |
 | No UDP frames received | Firewall blocking | Allow inbound UDP on port 5005 (see below) |
 | `idf.py` fails on Windows | Git Bash/MSYS2 incompatibility | Use Docker -- this is the only supported build method on Windows |

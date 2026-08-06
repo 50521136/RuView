@@ -16,7 +16,8 @@
 /** Maximum lengths for NVS string fields. */
 #define NVS_CFG_SSID_MAX     33
 #define NVS_CFG_PASS_MAX     65
-#define NVS_CFG_IP_MAX       16
+/* IPv4 addresses are short, but DNS host names may be up to 253 bytes. */
+#define NVS_CFG_TARGET_MAX   256
 
 /** Maximum channels in the hop list (must match CSI_HOP_CHANNELS_MAX). */
 #define NVS_CFG_HOP_MAX      6
@@ -25,7 +26,7 @@
 typedef struct {
     char     wifi_ssid[NVS_CFG_SSID_MAX];
     char     wifi_password[NVS_CFG_PASS_MAX];
-    char     target_ip[NVS_CFG_IP_MAX];
+    char     target_ip[NVS_CFG_TARGET_MAX];
     uint16_t target_port;
     uint8_t  node_id;
 

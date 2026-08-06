@@ -6,7 +6,7 @@ Writes WiFi credentials and aggregator target to the ESP32's NVS partition
 so users can configure a pre-built firmware binary without recompiling.
 
 Usage:
-    python provision.py --port COM7 --ssid "MyWiFi" --password "secret" --target-ip 192.168.1.20
+    python provision.py --port COM7 --ssid "MyWiFi" --password "secret" --target-ip collector.example.com
     python provision.py --port /dev/ttyUSB0 --chip esp32c6 --ssid "..." \\
         --password "..." --target-ip 192.168.1.20
 
@@ -239,7 +239,9 @@ def build_nvs_csv(args):
 
 def generate_nvs_binary(csv_content, size):
     """Generate an NVS partition binary from CSV using nvs_partition_gen.py."""
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as f_csv:
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", newline="", suffix=".csv", delete=False
+    ) as f_csv:
         f_csv.write(csv_content)
         csv_path = f_csv.name
 
@@ -311,7 +313,7 @@ def main():
         description="Provision CSI node NVS (WiFi + aggregator); works on S3, C6, etc.",
         epilog=(
             "Example: python provision.py --port COM7 --ssid MyWiFi --password secret "
-            "--target-ip 192.168.1.20\n"
+            "--target-ip collector.example.com\n"
             "ESP32-C6: same, or pass --chip esp32c6 if auto-detect fails "
             "(default chip is auto for esptool v5+)."
         ),
@@ -325,7 +327,7 @@ def main():
     parser.add_argument("--baud", type=int, default=460800, help="Flash baud rate (default: 460800)")
     parser.add_argument("--ssid", help="WiFi SSID")
     parser.add_argument("--password", help="WiFi password")
-    parser.add_argument("--target-ip", help="Aggregator host IP (e.g. 192.168.1.20)")
+    parser.add_argument("--target-ip", help="Aggregator IPv4 address or DNS host name (e.g. 192.168.1.20 or collector.example.com)")
     parser.add_argument("--target-port", type=int, help="Aggregator UDP port (default: 5005)")
     parser.add_argument("--node-id", type=int, help="Node ID 0-255 (default: 1)")
     # TDM mesh settings
@@ -446,7 +448,7 @@ def main():
     if args.password is not None:
         print(f"  WiFi Password: {'(set)' if args.password else '(empty)'}")
     if args.target_ip:
-        print(f"  Target IP:     {args.target_ip}")
+        print(f"  Target host:   {args.target_ip}")
     if args.target_port:
         print(f"  Target Port:   {args.target_port}")
     if args.node_id is not None:

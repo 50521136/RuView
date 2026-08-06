@@ -18,14 +18,15 @@
 int stream_sender_init(void);
 
 /**
- * Initialize the UDP sender with explicit IP and port.
+ * Initialize the UDP sender with an IPv4 address or DNS host name and port.
  * Used when configuration is loaded from NVS at runtime.
  *
- * @param ip   Aggregator IP address string (e.g. "192.168.1.20").
+ * @param ip   Aggregator IPv4 address or DNS host name (e.g. "192.168.1.20"
+ *             or "collector.example.com").
  * @param port Aggregator UDP port.
  * @return 0 on success, -1 on error.
  */
-int stream_sender_init_with(const char *ip, uint16_t port);
+int stream_sender_init_with(const char *host, uint16_t port);
 
 /**
  * Send a serialized CSI frame over UDP.
